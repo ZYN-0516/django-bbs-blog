@@ -78,7 +78,7 @@
 ### 1. 克隆与安装
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/django-bbs-blog.git
+git clone https://github.com/ZYN-0516/django-bbs-blog.git
 cd django-bbs-blog
 
 python -m venv venv
