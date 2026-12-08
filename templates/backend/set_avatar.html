@@ -1,0 +1,31 @@
+{% extends 'backend/base.html' %}
+
+{% block content %}
+	<h3 class="text-center">修改头像</h3>
+    <form action="" method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        <p>原头像：
+            <img src="{% if request.user.avatar %}/media/{{ request.user.avatar }}{% else %}/static/images/default.png{% endif %}" alt="" width="180px">
+        </p>
+        <p>
+            <label for="myfile">新头像
+                <img src="/static/images/default.png" alt="" width="180px" id="myimg">
+                <input type="file" id="myfile" name="file">
+            </label>
+            <input type="submit" class="btn btn-primary">
+        </p>
+    </form>
+{% endblock %}
+
+{% block js %}
+	<script>
+        $('#myfile').change(function (){
+            let fileReader=new FileReader()
+            let fileObj=$(this)[0].files[0]
+            fileReader.readAsDataURL(fileObj)
+            fileReader.onload=function (){
+                $('#myimg').attr('src',fileReader.result)
+            }
+        })
+    </script>
+{% endblock %}

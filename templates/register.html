@@ -1,0 +1,103 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    {% load static %}
+    <link rel="stylesheet" href="{% static 'bootstrap-3.4.1-dist/css/bootstrap.min.css' %}">
+    <script src="{% static 'js/jquery-3.7.1.min.js' %}"></script>
+    <script src="{% static 'bootstrap-3.4.1-dist/js/bootstrap.min.js' %}"></script>
+
+    <title>Title</title>
+</head>
+<body>
+<div class="container">
+    <div class="row">
+        <div class="col-md-8 col-md-offset-2">
+            <h1 class="text-center">注册</h1>
+            <form id="myform">
+                {% csrf_token %}
+                {% for form in form_obj %}
+                	<div class="form-group">
+                        <label for="{{ form.auto_id }}"> {{ form.label }}</label>
+                        {{ form }}
+                        <span style="color: red">{{ form.errors.0 }}</span>
+                    </div>
+                {% endfor %}
+                  <div class="form-group">
+                      <label for="myfile">头像
+                          <p>
+                              <img id="myimg" src="{% static 'images/default.png' %}" alt="" width="150px" >
+                          </p>
+                      </label>
+                      <input type="file" id="myfile" name="avatar">
+                  </div>
+            <input type="button" class="btn btn-primary" value="注册" id="btn">
+            </form>
+        </div>
+    </div>
+</div>
+<script>
+    //change():改变事件
+    $('#myfile').change(function (){
+        //1.生成一个文件阅读器
+        let fileReader=new FileReader()
+        //2.获取到文件选择框的文件对象
+        let file=$('#myfile')[0].files[0]
+        //3.利用文件阅读器读取文件对象
+        //读取需要时间，主线程不会等待读取完毕就会立即执行后边的修改的操作
+        fileReader.readAsDataURL(file)
+        fileReader.onload=function (){
+            $('#myimg').attr('src',fileReader.result)}
+    })
+    
+    //点击事件，点击button朝后端提交Ajax请求
+    $('#btn').click(function (){
+        //1.生成FormData对象
+        let formData=new FormData()
+        //2.获取普通键值对数据添加到formData对象中
+        $.each($('#myform').serializeArray(),function (index,obj){
+            //obj:{'name':'','value':''}
+            formData.append(obj.name,obj.value)
+        })
+        //3.添加文件对象
+        formData.append('avatar',$('#myfile')[0].files[0])
+        
+        //4.发送Ajax请求
+        $.ajax({
+            url:'',
+            type:'post',
+            data:formData,
+            contentType:false, //不需要编码
+            processData:false,  //不需要处理数据
+            success:function (args){
+                if(args.code===0){
+                    //跳转到登陆页面
+                    window.location.href='/login/'
+                }else{
+                    //展示报错信息到指定的span标签中
+                    //msg{'报错的字段':['报错信息']}
+                    //循环遍历msg获取到字典的键以及值
+                    $.each(args.msg,function (index,obj){
+                        //index:报错的字段-->username
+                        //obj:['与之对应的报错信息']
+                        //id_index -->id_username
+                        let target_id='#id_'+index //获取到报错的input框的id
+                        //parent() 获取当前操作标签的父标签
+                        //addClass(类) 给当前操作的标签一个类
+                        $(target_id).next().text(obj[0]).parent().addClass('has-error')
+                    })
+                }
+            }
+        })
+    })
+    
+    //给所有的input框绑定聚焦事件，鼠标点击input框内部之后会执行的函数
+    $('input').focus(function (){
+        //将报错信息清空，同时将报错的样式清空
+        $(this).next().text('').parent().removeClass('has-error')
+    })
+    
+</script>
+</body>
+</html>

@@ -1,0 +1,173 @@
+{% extends 'base.html' %}
+{% block css %}
+	<style>
+        #div_digg{
+            float:right;
+            margin-bottom: 10px;
+            margin-right: 30px;
+            font-size: 12px;
+            width: 125px;
+            text-align: center;
+            margin-top: 10px;
+        }
+        .diggit{
+            float: left;
+            width: 46px;
+            height: 52px;
+            background: url('/static/images/upup.gif') no-repeat;
+            text-align: center;
+            cursor: pointer;
+            margin-top: 2px;
+            padding-top:5px ;
+        }
+        .buryit{
+            float: right;
+            margin-left: 20px;
+            width: 46px;
+            height: 52px;
+            background:url('/static/images/downdown.gif') no-repeat;
+            text-align: center;
+            cursor: pointer;
+            margin-top: 2px;
+            padding-top: 5px;
+        }
+        .clear{
+            clear: both;
+        }
+        .diggword{
+            margin-top: 5px;
+            margin-left: 0;
+            font-size: 12px;
+            color:#808080;
+        }
+    </style>
+{% endblock %}
+{% block content %}
+    <!--文章的详情信息-->
+	<div class="content">
+        {{ article_obj.content|safe }}
+    </div>
+    <div class="clearfix">
+        <!--点赞点踩样式展示-->
+        <div id="div_digg">
+        <div class="diggit action">
+            <span class="diggnum" id="digg_count">{{ article_obj.up_num }}</span>
+        </div>
+        <div class="buryit action">
+            <span class="burynum" id="bury_count">{{ article_obj.down_num }}</span>
+        </div>
+        <div class="clear"></div>
+        <div class="diggword" id="digg_tips" style="color:red">
+            
+        </div>
+    </div>
+    </div>
+    <!--评论样式展示-->
+    {% if request.user.is_authenticated %}
+    	<!--展示评论列表-->
+        <div>
+            <p><span class="glyphicon glyphicon-comment">评论列表</span></p>
+            <ul class="list-group">
+                 {% for comment in comment_list %}
+                    <li class="list-group-item">
+                        <span>#{{forloop.counter}}楼</span>
+                        <span>{{ comment.create_time|date:'Y-m-d H:i:s' }}</span>
+                        <span>{{ comment.user.username }}</span>
+                        <span>
+                            <a class="pull-right reply" 
+                            username="{{ comment.user.username }}" comment_id="{{ comment.id }}">回复</a>
+                        </span>
+                        <div>
+                            {{ comment.content }}
+                        </div>
+                    </li>
+                 {% endfor %}
+            </ul>
+        </div>
+        <!--展示评论结束-->
+        <!--发表评论部分-->
+        <div>
+            <p><span class="glyphicon glyphicon-comment">发表评论</span></p>
+            <div>
+                <textarea name="" id="comment" cols="30" rows="10"></textarea>
+            </div>
+            <button id="btn" class="btn btn-primary">提交评论</button>
+        </div>
+        {% else %}
+        <p><span class="glyphicon glyphicon-comment">登录之后才能够发表评论，立即<a href="/login/">登录</a>或者<a href="/home/">逛逛</a>首页</span></p>
+    {% endif %} 
+{% endblock %}
+{% block js %}
+	<script>
+        //点赞点踩的点击事件
+        $('.action').click(function (){
+            //jQuery.hasClass(类)：判断是否会含有某个类
+            let is_up=$(this).hasClass('diggit')
+            //获取当前正在操作的div
+            let $div= $(this)
+            //朝指定地址发送Ajax请求
+            $.ajax({
+                url:'/up_or_down/',
+                type:'post',
+                data:{
+                    'article_id':'{{ article_obj.id }}',
+                    'is_up':is_up,
+                    csrfmiddlewaretoken:'{{ csrf_token }}'
+                },
+                success:function (args){
+                    if(args.code===0){
+                        $('#digg_tips').text(args.msg)
+                        //点赞/点踩成功之后给对应的数字加1
+                        //先获取原来的数字，在原来的基础上加一
+                        let oldNum=$div.children().text()
+                        $div.children().text(Number(oldNum)+1)
+                    }else if(args.code===1001){
+                        //表示取消点赞/点踩，给对应的数字-1
+                        $('#digg_tips').text(args.msg)
+                        let OldNum=$div.children().text()
+                        $div.children().text(Number(OldNum)-1)
+                    }
+                    else{
+                        $('#digg_tips').html(args.msg)
+                    }
+                }
+            })
+        })
+        //定义全局变量parent_id
+        let parentId=null
+        //发表评论的点击事件
+        $('#btn').click(function (){
+            let content=$('#comment').val()
+            $.ajax({
+                url:'/comment/',
+                type:'post',
+                data:{
+                    'article_id':'{{ article_obj.id }}',
+                    'content':content,
+                    'parent_id':parentId,
+                    csrfmiddlewaretoken: '{{ csrf_token }}'
+                },
+                success:function (args){
+                    //临时渲染评论
+                    let username='{{ request.user.username }}'
+                    //ES6模板字符串：用来拼接文件，拼HTML代码
+                    //格式化输出：通过esc下面的引号，在字符中使用${变量名}引用外部定义好的变量名
+                    let temp=`<li class="list-group-item">
+                              <span>${username}</span>
+                              <div>${content}</div></li>` 
+                    //往标签内部末尾插入标签：append()
+                    $('.list-group').append(temp)
+                }
+            })
+        })
+        //点击回复按钮：聚焦到发表评论框
+        $('.reply').click(function (){
+            //获取到用户名和回复的评论的id
+            let commentUsername=$(this).attr('username')
+            //将parentId赋值为父评论的id
+            parentId=$(this).attr('comment_id')
+            //聚焦到评论框
+            $('#comment').val('@'+commentUsername+'\n').focus()
+        })
+    </script>
+{% endblock %}

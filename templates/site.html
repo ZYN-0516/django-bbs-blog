@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+{% block content %}
+	<ul class="media-list">
+              {% for article_obj in article_list %}
+                    <li class="media">
+                    <h4 class="media-heading"><a href="/{{ username }}/p/{{ article_obj.id }}">{{ article_obj.title}}</a></h4>
+                    <div class="media-left">
+                      <a href="#">
+                        <img class="media-object" src="{% if article_obj.blog.userinfo.avatar %}/media/{{ article_obj.blog.userinfo.avatar }}{% else %}/static/images/default.png{% endif %}" alt="..." width="80px">
+                      </a>
+                    </div>
+                    <div class="media-body">
+                        {{ article_obj.desc }}
+                    </div>
+                    <div>
+                        <span>posted @</span>
+                        <span>{{ article_obj.create_time|date:'Y-m-d' }}&nbsp;&nbsp;</span>
+                        <span><a href="">{{ article_obj.blog.userinfo.username }}</a>&nbsp;&nbsp;</span>
+                        <span class="glyphicon glyphicon-comment">&nbsp;{{ article_obj.comment_num }}&nbsp;</span>
+                        <span class="glyphicon glyphicon-thumbs-up">&nbsp;{{ article_obj.up_num }}</span>
+                    </div>
+                  </li>
+              {% endfor %}
+              
+            </ul>
+{% endblock %}

@@ -1,0 +1,164 @@
+{% extends 'backend/base.html' %}
+
+{% block article %}
+	<table class=" table table-striped table-hover">
+        <thead>
+            <tr>
+                <th>文章标题</th>
+                <th>发布时间</th>
+                <th>点赞数</th>
+                <th>评论数</th>
+                <th>操作</th>
+                <th>操作</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for article_obj in article_queryset %}
+            	<tr>
+                    <td><a href="/{{ user_obj.username }}/p/{{ article_obj.id }}">{{ article_obj.title }}</a></td>
+                    <td>{{ article_obj.create_time }}</td>
+                    <td>{{ article_obj.up_num }}</td>
+                    <td>{{ article_obj.comment_num }}</td>
+                    <td><a href="{% url 'article_edit' article_obj.id %}" class="btn btn-primary btn-xs">编辑</a></td>
+                    <td><a href="{% url 'article_delete' article_obj.id %}" class="btn btn-danger btn-xs delete">删除</a></td>
+                </tr>
+            {% endfor %}
+            
+        </tbody>
+    </table>
+{% endblock %}
+
+{% block category %}
+	<table class="table table-striped table-hover">
+        <thead>
+            <tr>
+                <td>分类</td>
+                <td>操作</td>
+                <td>操作</td>
+            </tr>
+        </thead>
+        <tbody>
+            {% for category_obj in category_queryset %}
+            	<tr>
+                    <td>{{ category_obj.name }}</td>
+                    <td><a href="{% url 'category_edit' category_obj.id %}" class="btn btn-primary btn-xs">编辑</a></td>
+                    <td><a href="{% url 'category_delete' category_obj.id %}" class="btn btn-danger btn-xs delete">删除</a></td>
+                </tr>
+            {% endfor %}
+            
+        </tbody>
+    </table>
+{% endblock %}
+
+{% block tag %}
+		<table class="table table-striped table-hover">
+        <thead>
+            <tr>
+                <td>标签</td>
+                <td>操作</td>
+                <td>操作</td>
+            </tr>
+        </thead>
+        <tbody>
+            {% for tag_obj in tag_queryset %}
+            	<tr>
+                    <td>{{ tag_obj.name }}</td>
+                    <td><a href="{% url 'tag_edit' tag_obj.id %}" class="btn btn-primary btn-xs">编辑</a></td>
+                    <td><a href="{% url 'tag_delete' tag_obj.id %}" class="btn btn-danger btn-xs delete">删除</a></td>
+                </tr>
+            {% endfor %}
+            
+        </tbody>
+    </table>
+{% endblock %}
+
+{% block comment %}
+		<table class="table table-striped table-hover">
+        <thead>
+            <tr>
+                <td>评论</td>
+                <td>文章</td>
+                <td>操作</td>
+            </tr>
+        </thead>
+        <tbody>
+            {% for comment_obj in comment_queryset %}
+            	<tr>
+                    <td>{{ comment_obj.content }}</td>
+                    <td><a href="/{{ user_obj.username }}/p/{{ comment_obj.article.id }}">{{ comment_obj.article.title }}</a></td>
+                    <td><a href="{% url 'comment_delete' comment_obj.id %}" class="btn btn-danger btn-xs delete">删除</a></td>
+                </tr>
+            {% endfor %}
+            
+        </tbody>
+    </table>
+{% endblock %}
+
+<!--展示当前用户的所有信息，同时可以编辑-->
+{% block userinfo %}
+	<h3 class="text-center">用户信息</h3>
+    <form action="" id="user_form">
+        {% csrf_token %}
+        <div class="form-group">
+            <label for="username">用户名</label>
+            <input type="text" name="username" id="username" value="{{ user_obj.username }}" class="form-control">
+        </div>
+        <div class="form-group">
+            <label for="email">邮箱</label>
+            <input type="text" name="email" id="email" value="{{ user_obj.email }}" class="form-control">
+        </div>
+         <div class="form-group">
+            <label for="phone">手机号</label>
+            <input type="text" name="phone" id="phone" value="{{ user_obj.phone }}" class="form-control">
+        </div>
+         <div class="form-group">
+             <label for="site_name">站点名称</label>
+             <input type="text" name="site_name" id="site_name" value="{{ blog.site_name }}" class="form-control">
+         </div>
+          <div class="form-group">
+             <label for="site_title">站点标题</label>
+             <input type="text" name="site_title" id="site_title" value="{{ blog.site_title }}" class="form-control">
+         </div>
+        <div class="form-group">
+            <label for="site_theme">站点样式</label>
+            <input type="file" name="site_theme" id="site_theme" >
+        </div>
+        <input type="button" value="提交修改" class="pull-right btn btn-primary" id="edit_user">
+    
+    </form>
+{% endblock %}
+
+{% block js %}
+	<script>
+        $('.delete').click(function (e){
+            e.preventDefault()
+            let is_delete=confirm('是否删除？')
+            if(is_delete){
+                 //获取到a标签的href属性进行跳转
+                window.location.href=$(this).attr('href')
+            }
+               
+            
+        })
+        $('#edit_user').click(function (){
+            let formData=new FormData()
+            //添加普通键值对
+            //[{'name':'...','value':'...'},{},{}]
+            $.each($('#user_form').serializeArray(),function (index,obj){
+                formData.append(obj.name,obj.value)
+            })
+            //添加文件对象
+            formData.append('site_theme',$('#site_theme')[0].files[0])
+            $.ajax({
+                url:'/user/edit/',
+                type:'post',
+                data:formData,
+                processData:false,
+                contentType:false,
+                success:function (args){
+                    
+                }
+            })
+        })
+    </script>
+{% endblock %}

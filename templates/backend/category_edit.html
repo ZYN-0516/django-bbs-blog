@@ -1,0 +1,9 @@
+{% extends 'backend/base.html' %}
+{% block content %}
+	<h3>分类编辑</h3>
+    <form action="" method="post">
+        {% csrf_token %}
+        分类：<input type="text" name="name" value="{{ category_obj.name }}">
+            <input type="submit" class="btn btn-success">
+    </form>
+{% endblock %}
