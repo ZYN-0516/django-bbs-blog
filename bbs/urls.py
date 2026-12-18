@@ -17,6 +17,7 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import path,re_path
 from app01 import views
+from app01 import ai_views
 from django.views.static import serve
 
 from bbs import settings
@@ -31,6 +32,12 @@ urlpatterns = [
     path('set_password/',views.set_password),
     path('up_or_down/',views.up_or_down),
     path('comment/',views.comment),
+    #AI Agent 智能问答
+    path('ai/chat/',ai_views.ai_chat,name='ai_chat'),
+    path('ai/ask/',ai_views.ai_ask,name='ai_ask'),
+    path('ai/history/',ai_views.ai_history,name='ai_history'),
+    path('ai/new/',ai_views.ai_new_session,name='ai_new'),
+    path('ai/rebuild/',ai_views.ai_rebuild,name='ai_rebuild'),
     #后台管理部分
     path('backend/',views.backend),
     path('add_article/',views.add_article),

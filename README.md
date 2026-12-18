@@ -2,7 +2,7 @@
 
 一个基于 Django 从零实现的多用户博客平台（BBS），参照博客园的核心产品形态，覆盖用户体系、个人站点、文章创作、分类标签、时间归档、评论回复、点赞点踩与作者后台等完整业务链路。
 
-> 面向简历展示：本项目包含 8 个数据模型、20+ 路由接口、15 个页面模板，重点体现 Django ORM 高级用法、原子计数更新、表单校验、AJAX 交互与权限控制等工程能力。
+> 面向简历展示：本项目包含 10 个数据模型、25+ 路由接口、16 个页面模板，重点体现 Django ORM 高级用法、原子计数更新、表单校验、AJAX 交互、权限控制，以及基于 BM25 的 RAG 智能问答（AI Agent）。
 
 ---
 
@@ -10,6 +10,7 @@
 
 - [技术栈](#技术栈)
 - [核心功能](#核心功能)
+- [AI Agent 智能问答](#ai-agent-智能问答)
 - [快速开始](#快速开始)
 - [项目结构](#项目结构)
 - [数据模型](#数据模型)
@@ -33,6 +34,7 @@
 | 文本处理 | BeautifulSoup4（富文本清洗、摘要提取） |
 | 用户认证 | Django Auth + 自定义用户模型 `UserInfo` |
 | 依赖管理 | requirements.txt + .env 环境变量 |
+| AI Agent | BM25 检索（纯 Python 实现）+ 可切换 LLM Provider（Mock / OpenAI 兼容接口） |
 
 ---
 
@@ -54,6 +56,65 @@
 - 评论与回复：基于 `parent` 自关联字段实现楼中楼回复，AJAX 无刷新提交
 - 点赞/点踩：同用户同文章仅允许一次，重复点击可取消，禁止给自己文章投票
 - 侧边栏聚合：自定义 `inclusion_tag` + `annotate`/`TruncMonth` 统计分类、标签、月度文章数
+
+### AI Agent 模块
+- 基于站内全部文章构建检索索引，用户可用自然语言提问，答案附带可点击的原文引用
+- 会话历史持久化（`ChatSession` / `ChatMessage`），支持新建对话与回放
+- 默认 Mock 模式零密钥可运行；配置环境变量即可切换真实大模型（百炼 / DeepSeek / OpenAI）
+
+---
+
+## AI Agent 智能问答
+
+基于 RAG（检索增强生成）思路实现的站内智能问答助手，登录后从导航栏「AI 智能问答」进入。
+
+![AI 智能问答](docs/screenshots/ai_chat.png)
+
+### 架构流程
+
+```
+文章表 Article
+   ↓ BeautifulSoup 清洗 HTML → 按 300 字分块（重叠 50 字）
+BM25 倒排索引（纯 Python，中文单字 + 二元词分词）
+   ↓ 用户提问 → 相关性打分 → 双重阈值过滤（分数 ≥ 2.0 且命中 ≥ 2 词）
+Top-K 文档 → 拼接上下文
+   ↓ LLM Provider 生成
+带引用来源的回答（可点击跳转原文）
+```
+
+### 两种运行模式
+
+| 模式 | 环境变量 | 说明 |
+| --- | --- | --- |
+| Mock（默认） | `AI_PROVIDER=mock` | 无需密钥，抽取式生成，答案结构与真实模型一致，适合演示与离线开发 |
+| 真实模型 | `AI_PROVIDER=openai` + `AI_API_KEY` 等 | OpenAI 兼容接口，支持百炼 / DeepSeek / OpenAI，用标准库 urllib 调用，无额外依赖 |
+
+真实模型配置示例（以阿里云百炼为例）：
+
+```bash
+AI_PROVIDER=openai
+AI_API_KEY=your-api-key
+AI_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
+AI_MODEL=qwen-plus
+```
+
+### 关键实现
+
+- **零依赖检索**：BM25 用 `math` + `Counter` 手写，不引入向量库；中文无需 jieba，用单字 + 二元词兼顾召回与精度
+- **相关性过滤**：分数阈值 + 最少命中词数双重判断，无关问题返回"站内暂无相关文章"，避免答非所问
+- **索引缓存**：进程内缓存 5 分钟，页面提供「刷新文章索引」按钮手动失效
+- **可回溯引用**：每条回答记录来源文章标题、作者、链接与 BM25 得分
+- **Provider 抽象**：`BaseProvider` 统一接口，`MockProvider` 与 `OpenAICompatProvider` 可无缝切换
+
+### 相关接口
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/ai/chat/` | 问答页面 |
+| POST | `/ai/ask/` | 提问，参数 `question`、`session_id`，返回答案与引用 |
+| GET | `/ai/history/` | 会话历史，参数 `session_id` |
+| POST | `/ai/new/` | 新建会话 |
+| POST | `/ai/rebuild/` | 手动重建索引 |
 
 ---
 
@@ -177,6 +238,8 @@ erDiagram
     UserInfo ||--o{ Comment : writes
     UserInfo ||--o{ UpAndDown : votes
     Article ||--o{ UpAndDown : receives
+    UserInfo ||--o{ ChatSession : starts
+    ChatSession ||--o{ ChatMessage : contains
 ```
 
 ---
@@ -239,6 +302,25 @@ for tag in soup.find_all('script'):
 - 评论接口补充 `@login_required`
 - 文章/分类/标签/评论的编辑与删除增加作者归属校验，防止越权操作
 
+### 8. RAG 智能问答（AI Agent）
+
+在纯 Django 项目中实现检索增强问答，不依赖向量数据库或额外 SDK：
+
+- **手写 BM25 检索**：用 `math` + `Counter` 实现倒排索引，中文采用单字 + 二元词分词，兼顾召回与精度
+- **分块与清洗**：BeautifulSoup 去除 HTML/脚本后按 300 字切块（重叠 50 字），避免长文档超出上下文
+- **相关性双重过滤**：BM25 分数阈值（≥2.0）+ 最少命中词数（≥2），无关问题返回兜底提示而非强行作答
+- **Provider 抽象模式**：`BaseProvider` 统一接口，Mock 与 OpenAI 兼容实现可切换，无密钥也能完整演示
+- **引用可回溯**：回答附带文章标题、作者、链接与得分，前端可点击跳转原文
+
+```python
+class RAGAgent:
+    def ask(self, question, top_k=3):
+        self.build_index()                       # 5 分钟进程内缓存
+        docs = self.index.search(question, top_k)  # BM25 + 阈值过滤
+        answer = self.provider.generate(question, docs)
+        return {'answer': answer, 'sources': [...], 'provider': self.provider.name}
+```
+
 ---
 
 ## 接口一览
@@ -271,6 +353,11 @@ for tag in soup.find_all('script'):
 | GET/POST | `/set_avatar/` | 更换头像 | 是 |
 | POST | `/user/edit/` | 更新站点信息 | 是 |
 | GET | `/admin/` | Django 管理后台 | 是 |
+| GET | `/ai/chat/` | AI 智能问答页面 | 是 |
+| POST | `/ai/ask/` | 提问（question + session_id） | 是 |
+| GET | `/ai/history/` | 会话历史（session_id） | 是 |
+| POST | `/ai/new/` | 新建会话 | 是 |
+| POST | `/ai/rebuild/` | 重建文章索引 | 是 |
 
 ---
 
@@ -285,6 +372,10 @@ for tag in soup.find_all('script'):
 | `DJANGO_ALLOWED_HOSTS` | `localhost,127.0.0.1` | 逗号分隔 |
 | `DB_ENGINE` | `sqlite` | 设为 `mysql` 切换数据库 |
 | `DB_NAME` / `DB_USER` / `DB_PASSWORD` / `DB_HOST` / `DB_PORT` | — | MySQL 连接参数 |
+| `AI_PROVIDER` | `mock` | `mock`（默认，零密钥）或 `openai`（真实模型） |
+| `AI_API_KEY` | — | 真实模型密钥，`AI_PROVIDER=openai` 时必填 |
+| `AI_BASE_URL` | `https://api.openai.com/v1` | OpenAI 兼容接口地址（百炼/DeepSeek 填各自地址） |
+| `AI_MODEL` | `gpt-3.5-turbo` | 模型名称 |
 
 ---
 
@@ -295,6 +386,8 @@ for tag in soup.find_all('script'):
 - 富文本清洗仅移除了 `<script>` 标签，生产环境建议使用白名单方案（如 bleach）做完整过滤。
 - 文章列表未实现分页，数据量增长后建议使用 Django Pagination。
 - 未提供自动化测试，后续可补充 `app01/tests.py` 覆盖核心视图与模型行为。
+- AI 问答目前基于 BM25 关键词检索，无法理解同义语义；后续可引入向量检索（如 sentence-transformers + 轻量向量库）升级为语义召回，或在真实模型模式下接入联网搜索。
+- AI 索引为进程内缓存，多进程部署（如 gunicorn 多 worker）时各进程独立缓存，可改用 Redis 共享索引或定时重建任务。
 
 ---
 

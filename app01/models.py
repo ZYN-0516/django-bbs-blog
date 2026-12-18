@@ -76,3 +76,21 @@ class Comment(Delete):
     create_time = models.DateTimeField(auto_now_add=True,verbose_name='评论时间')
     #自关联
     parent=models.ForeignKey(to='self',on_delete=models.CASCADE,null=True,blank=True)
+
+#AI问答会话表（RAG 智能问答）
+class ChatSession(models.Model):
+    user=models.ForeignKey(to='UserInfo',on_delete=models.CASCADE,verbose_name='用户')
+    title=models.CharField(max_length=128,default='新的对话',verbose_name='会话标题')
+    create_time=models.DateTimeField(auto_now_add=True,verbose_name='创建时间')
+    def __str__(self):
+        return self.title
+
+#AI问答消息表
+class ChatMessage(models.Model):
+    session=models.ForeignKey(to='ChatSession',on_delete=models.CASCADE,verbose_name='会话',related_name='messages')
+    role=models.CharField(max_length=16,verbose_name='角色')  # user / assistant
+    content=models.TextField(verbose_name='内容')
+    sources=models.TextField(default='[]',verbose_name='引用来源(JSON)')
+    create_time=models.DateTimeField(auto_now_add=True,verbose_name='时间')
+    def __str__(self):
+        return '{}: {}'.format(self.role, self.content[:20])
